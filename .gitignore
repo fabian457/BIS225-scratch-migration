@@ -1,0 +1,11 @@
+# RStudio files that are personal to each user
+.Rproj.user/
+.Rhistory
+.RData
+Rplots.pdf
+
+# Files made by the scripts, apart from the main figure
+outputs/*
+!outputs/migration_plot.png
+
+.DS_Store

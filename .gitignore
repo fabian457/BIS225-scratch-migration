@@ -4,8 +4,10 @@
 .RData
 Rplots.pdf
 
-# Files made by the scripts, apart from the main figure
+# Files made by the scripts, apart from the main figure and the
+# results file
 outputs/*
 !outputs/migration_plot.png
+!outputs/results.txt
 
 .DS_Store

@@ -11,7 +11,10 @@
 3. Click Source
 
 The script writes `outputs/migration_plot.png` and prints the summary statistics and test results to
-the console. Only the main figure is tracked by git; everything else in `outputs/` is ignored.
+the console. It also writes the per-well speeds, the per-condition summary and both test results to
+`outputs/results.txt`, so the exact numbers can be read without running R. That file is rewritten on
+every run, so it is only up to date if someone reran the script after the last change. Only the
+main figure and `results.txt` are tracked by git; everything else in `outputs/` is ignored.
 
 ## Data
 

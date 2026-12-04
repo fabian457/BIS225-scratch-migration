@@ -1,0 +1,45 @@
+Scratch assay results
+Written by scripts/migration_stats.R - rerun it to update this file.
+Don't edit by hand.
+
+1. Per well: mean closure of the 4 arms (0 hr - 4 hr, µm) and
+   leading-edge speed (closure / 2 / 4 hr, µm per hour)
+
+ well_id condition n_arms mean_closure_um edge_um_h
+   p1_w1  NSC23766      4           42.48      5.31
+   p1_w2  NSC23766      4           75.90      9.49
+   p1_w3  NSC23766      4           65.00      8.12
+   p1_w4      DMSO      4           83.98     10.50
+   p1_w5      DMSO      4           67.58      8.45
+   p1_w6      DMSO      4           89.95     11.24
+   p2_w1  PF 50 nM      4           72.95      9.12
+   p2_w2  PF 50 nM      4           57.70      7.21
+   p2_w3  PF 50 nM      4           67.60      8.45
+   p2_w4   PF 1 µM      4           91.15     11.39
+   p2_w5   PF 1 µM      4           84.50     10.56
+   p2_w6   PF 1 µM      4           66.25      8.28
+
+2. Per condition, n = 3 wells each (speeds in µm per hour)
+   The figure's error bars are ±1 SE
+
+ condition n mean_um_h sd_um_h se_um_h
+      DMSO 3     10.06    1.45    0.84
+  NSC23766 3      7.64    2.13    1.23
+  PF 50 nM 3      8.26    0.97    0.56
+   PF 1 µM 3     10.08    1.61    0.93
+
+3. One-way ANOVA on the 12 well speeds
+Analysis of Variance Table
+
+Response: edge_um_h
+          Df Sum Sq Mean Sq F value Pr(>F)
+condition  3 14.064  4.6879  1.8439 0.2174
+Residuals  8 20.340  2.5425               
+
+4. Kruskal-Wallis check (reported as H in the statsbook)
+
+	Kruskal-Wallis rank sum test
+
+data:  edge_um_h by condition
+Kruskal-Wallis chi-squared = 3.8205, df = 3, p-value = 0.2815
+

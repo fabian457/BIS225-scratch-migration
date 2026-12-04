@@ -30,6 +30,8 @@
 #   7. Checks the ANOVA's assumptions with diagnostic plots
 #   8. Repeats the test with a Kruskal-Wallis test, which doesn't assume
 #      normality
+#   9. Writes the per-well table, the summary and both test results to
+#      outputs/results.txt, so people without R have the exact numbers
 #
 # How to run it:
 #   1. Open BIS225-scratch-migration.Rproj in RStudio
@@ -149,24 +151,7 @@ speed_summary <- well_speeds %>%
 print(speed_summary)
 
 
-# ---- 7. Prepare the data for plotting -------------------------------
-
-# Each well gets its own sideways position so the three points don't
-# overlap. They are spread evenly across the bar in the order the wells
-# were numbered (not sorted by value, so no false trend is implied)
-spacing <- 0.18
-
-plot_points <- well_speeds %>%
-  group_by(condition) %>%
-  arrange(well_id, .by_group = TRUE) %>%
-  mutate(x = as.numeric(condition) + (row_number() - 2) * spacing) %>%
-  ungroup()
-
-plot_bars <- speed_summary %>%
-  mutate(x = as.numeric(condition))
-
-
-# ---- 8. Plot --------------------------------------------------------
+# ---- 7. Plot --------------------------------------------------------
 
 # Okabe-Ito colour-blind friendly colours. DMSO is grey because it is
 # the baseline; the two PF doses are a light and a dark blue because
@@ -176,21 +161,19 @@ condition_colours <- c("DMSO"     = "#999999",
                        "PF 50 nM" = "#56B4E9",
                        "PF 1 µM"  = "#0072B2")
 
-speed_plot <- ggplot() +
+speed_plot <- ggplot(well_speeds, aes(x = condition)) +
   # Pale bars show the mean speed for each condition
-  geom_col(data = plot_bars,
-           aes(x = x, y = mean_um_h, fill = condition),
+  geom_col(data = speed_summary,
+           aes(y = mean_um_h, fill = condition),
            width = 0.7, alpha = 0.35) +
   # ±1 SE around each mean
-  geom_errorbar(data = plot_bars,
-                aes(x = x, ymin = mean_um_h - se_um_h,
-                    ymax = mean_um_h + se_um_h),
-                width = 0.15, linewidth = 0.6, colour = "black") +
-  # One point per well, on top of the bars
-  geom_point(data = plot_points,
-             aes(x = x, y = edge_um_h, fill = condition),
+  geom_errorbar(data = speed_summary,
+                aes(ymin = mean_um_h - se_um_h, ymax = mean_um_h + se_um_h),
+                width = 0.2, linewidth = 0.6, colour = "black") +
+  # One point per well, on top of the bars, in a vertical line above
+  # its condition
+  geom_point(aes(y = edge_um_h, fill = condition),
              shape = 21, colour = "black", size = 3, stroke = 0.4) +
-  scale_x_continuous(breaks = 1:4, labels = levels(well_speeds$condition)) +
   # Bars start at zero; a little room above the tallest point
   scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
   scale_fill_manual(values = condition_colours) +
@@ -206,7 +189,7 @@ speed_plot <- ggplot() +
 print(speed_plot)
 
 
-# ---- 9. Save the chart ----------------------------------------------
+# ---- 8. Save the chart ----------------------------------------------
 
 dir.create("outputs", showWarnings = FALSE)
 
@@ -217,7 +200,7 @@ ggsave("outputs/migration_plot.png", speed_plot,
        width = 16, height = 12, units = "cm", dpi = 300)
 
 
-# ---- 10. One-way ANOVA ----------------------------------------------
+# ---- 9. One-way ANOVA ----------------------------------------------
 
 # Null hypothesis: mean leading-edge speed is the same in all four
 # conditions.
@@ -229,8 +212,10 @@ ggsave("outputs/migration_plot.png", speed_plot,
 # The data are the 12 well values (3 per condition), not the 48 arms
 speed_model <- lm(edge_um_h ~ condition, data = well_speeds)
 
-anova(speed_model) %>%
-  print()
+# Saved as speed_anova so it can also go in the results file (section 13)
+speed_anova <- anova(speed_model)
+
+print(speed_anova)
 
 # Report it as in chapter 15: F, then degrees of freedom (condition
 # first, then residuals), then p, e.g. "ANOVA: F = 1.8; d.f. = 3,8;
@@ -239,7 +224,7 @@ anova(speed_model) %>%
 # pseudoreplicated
 
 
-# ---- 11. Check the assumptions --------------------------------------
+# ---- 10. Check the assumptions --------------------------------------
 
 # ANOVA assumes the residuals (each well's distance from its condition
 # mean) are normally distributed and have about the same spread in each
@@ -287,7 +272,7 @@ qq_plot <- ggplot(all_resids, aes(x = x, y = y)) +
 print(qq_plot)
 
 
-# ---- 12. Kruskal-Wallis test ----------------------------------------
+# ---- 11. Kruskal-Wallis test ----------------------------------------
 
 # A check that the conclusion doesn't depend on the normality
 # assumption. Kruskal-Wallis is the non-parametric version of one-way
@@ -300,11 +285,12 @@ print(qq_plot)
 # depend on whether the residuals are normal. The book reports the
 # test statistic as H, e.g. "Kruskal-Wallis test: H = 3.8, d.f. = 3,
 # p = 0.28"
-kruskal.test(edge_um_h ~ condition, data = well_speeds) %>%
-  print()
+speed_kruskal <- kruskal.test(edge_um_h ~ condition, data = well_speeds)
+
+print(speed_kruskal)
 
 
-# ---- 13. Why there is no post-hoc test ------------------------------
+# ---- 12. Why there is no post-hoc test ------------------------------
 
 # A post-hoc multiple comparison test such as Tukey's HSD (statsbook
 # chapter 16) asks WHICH means differ. It only makes sense once the
@@ -316,3 +302,56 @@ kruskal.test(edge_um_h ~ condition, data = well_speeds) %>%
 # The differences between the means can still be described from the
 # chart and the summary table, as long as they are not presented as
 # statistically significant.
+
+
+# ---- 13. Write the results to a file --------------------------------
+
+# Not everyone in the group runs R, and the figure caption needs exact
+# values rather than ones copied off the Console. So the key results
+# are written to outputs/results.txt, which git keeps (see .gitignore).
+#
+# The file is rewritten from scratch every time the script is sourced,
+# and only once everything above has run without an error, so it
+# always matches the current data and code.
+# Don't edit it by hand: change the script and rerun it instead.
+
+# One row per well, in well order, so it can be checked against the
+# spreadsheet row by row. Rounded to 2 decimal places, and turned into
+# a plain data frame so every row and digit prints (a tibble would cut
+# the numbers to 3 significant figures)
+well_table <- well_speeds %>%
+  arrange(well_id) %>%
+  transmute(well_id,
+            condition,
+            n_arms,
+            mean_closure_um = round(mean_closure_um, 2),
+            edge_um_h = round(edge_um_h, 2)) %>%
+  as.data.frame()
+
+summary_table <- speed_summary %>%
+  mutate(across(c(mean_um_h, sd_um_h, se_um_h), ~ round(.x, 2))) %>%
+  as.data.frame()
+
+# capture.output() saves whatever would have been printed to the
+# Console into the file
+capture.output(
+  cat("Scratch assay results\n",
+      "Written by scripts/migration_stats.R - rerun it to update this file.\n",
+      "Don't edit by hand.\n\n", sep = ""),
+
+  cat("1. Per well: mean closure of the 4 arms (0 hr - 4 hr, µm) and\n",
+      "   leading-edge speed (closure / 2 / 4 hr, µm per hour)\n\n", sep = ""),
+  print(well_table, row.names = FALSE),
+
+  cat("\n2. Per condition, n = 3 wells each (speeds in µm per hour)\n",
+      "   The figure's error bars are ±1 SE\n\n", sep = ""),
+  print(summary_table, row.names = FALSE),
+
+  cat("\n3. One-way ANOVA on the 12 well speeds\n"),
+  print(speed_anova),
+
+  cat("\n4. Kruskal-Wallis check (reported as H in the statsbook)\n"),
+  print(speed_kruskal),
+
+  file = "outputs/results.txt"
+)
